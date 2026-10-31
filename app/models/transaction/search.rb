@@ -231,7 +231,7 @@ class Transaction::Search
     @budget = budget
     @include_split_parents = include_split_parents
     @search_merchant_names = search_merchant_names
-    super(filters)
+    super(normalize_period(filters))
   end
 
   # Get the filtered transactions scope based on all applied filters
@@ -521,5 +521,20 @@ class Transaction::Search
       else
         query
       end
+    end
+
+    def normalize_period(filters)
+      filters = filters.to_h.symbolize_keys
+      key = filters[:period]
+      unless key.present? && Period::PERIODS.key?(key)
+        return filters.except(:period)
+      end
+      period = Period.from_key(key)
+      filters
+        .merge(
+          start_date: period.start_date.to_date.iso8601,
+          end_date: period.end_date.to_date.iso8601
+        )
+        .except(:period)
     end
 end
