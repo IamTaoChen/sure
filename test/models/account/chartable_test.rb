@@ -10,6 +10,20 @@ class Account::ChartableTest < ActiveSupport::TestCase
     assert_equal all.to_h { [ _1.id, Account.find(_1.id).sparkline_version ] }, Account.sparkline_versions(all)
   end
 
+  test "supports the dev chart currency parameter" do
+    account = accounts(:depository)
+    builder = mock
+    result = mock
+    Balance::ChartSeriesBuilder.expects(:new).with(
+      account_ids: [ account.id ], currency: "EUR", period: Period.last_30_days,
+      favorable_direction: account.favorable_direction, interval: nil
+    ).returns(builder)
+    builder.expects(:balance_series).returns(result)
+
+    assert_same result, account.balance_series(currency: "EUR")
+
+  end
+
   test "generates series and memoizes" do
     account = accounts(:depository)
 

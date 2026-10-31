@@ -8,17 +8,16 @@ class UI::Account::Chart < ApplicationComponent
   # (title, hero figure, trend, period picker, Turbo frame) is unchanged. Every
   # other account type takes the branch it always took.
   # The page's reference date travels inside the payload (`today`), so the
-  # component takes no date of its own. `extra_repayment` is the Extra
-  # repayments tab's Loan::ExtraRepayment, which the period picker keeps.
-  # `activity_filters` are the activity feed's `q` params: the feed follows a
-  # range dragged on this chart, and a period picked here keeps its filters.
-  def initialize(account:, period: nil, view: nil, loan_chart: nil, extra_repayment: nil, activity_filters: nil)
+  # component takes no date of its own. `extra_repayment` and `activity_filters`
+  # preserve the loan and activity feed state across period changes.
+  def initialize(account:, period: nil, view: nil, loan_chart: nil, extra_repayment: nil, activity_filters: nil, currency: nil)
     @account = account
     @period = period
     @view = view
     @loan_chart = loan_chart
     @extra_repayment = extra_repayment
     @activity_filters = activity_filters.to_h.stringify_keys
+    @currency = currency
   end
 
   # The activity feed's own date params, which a range dragged on the chart
@@ -198,9 +197,13 @@ class UI::Account::Chart < ApplicationComponent
     @view ||= "balance"
   end
 
+  def currency
+    @currency ||= account.currency
+  end
+
   # Read by the trend, its comparison label and the chart mount; built once.
   def series
-    @series ||= account.balance_series(period: period, view: view)
+    @series ||= account.balance_series(period: period, view: view, currency: currency)
   end
 
   # Current total unrealized gains, taken from the series so the main indicator
