@@ -15,15 +15,15 @@ module Account::Chartable
   # `value_series` is for :net_contributions: the Total value series the
   # caller already built for the same period and interval, so it is not
   # built again.
-  def balance_series(period: Period.last_30_days, view: :balance, interval: nil, value_series: nil)
+  def balance_series(period: Period.last_30_days, view: :balance, interval: nil, value_series: nil, currency: self.currency)
     raise ArgumentError, "Invalid view type" unless [ :balance, :cash_balance, :holdings_balance, :gains, :net_contributions ].include?(view.to_sym)
     if view.to_sym == :net_contributions
-      return net_contributions_series(period: period, interval: interval, value_series: value_series) if supports_trades?
+      return net_contributions_series(period: period, interval: interval, value_series: value_series, currency: currency) if supports_trades?
 
       view = :balance
     end
 
-    builder = chart_series_builder(period: period, interval: interval)
+    builder = chart_series_builder(period: period, interval: interval, currency: currency)
 
     normalize_linked_investment_series(builder.send("#{view}_series"), view: view)
   end
@@ -31,12 +31,12 @@ module Account::Chartable
   # True when a flow the net contributions line counts could not be valued,
   # so the chart can say the line is incomplete.
   # `value_dates` are the Total value line's dates, when the caller has them.
-  def net_contributions_incomplete?(period: Period.last_30_days, interval: nil, value_dates: nil)
+  def net_contributions_incomplete?(period: Period.last_30_days, interval: nil, value_dates: nil, currency: self.currency)
     return false unless supports_trades?
 
-    value_dates ||= balance_series(period: period, view: :balance, interval: interval).values.map(&:date)
+    value_dates ||= balance_series(period: period, view: :balance, interval: interval, currency: currency).values.map(&:date)
 
-    chart_series_builder(period: period, interval: interval)
+    chart_series_builder(period: period, interval: interval, currency: currency)
       .net_contributions_incomplete?(anchor_date: net_contributions_anchor_date, dates: value_dates)
   end
 
@@ -114,16 +114,16 @@ module Account::Chartable
   end
 
   private
-    # One builder per period and interval, so the views of one chart share its
+    # One builder per period, interval and currency, so the views of one chart share its
     # memoized balance query.
-    def chart_series_builder(period:, interval:)
+    def chart_series_builder(period:, interval:, currency:)
       @balance_series ||= {}
 
-      memo_key = [ period.start_date, period.end_date, interval ].compact.join("_")
+      memo_key = [ period.start_date, period.end_date, interval, currency ].compact.join("_")
 
       @balance_series[memo_key] ||= Balance::ChartSeriesBuilder.new(
         account_ids: [ id ],
-        currency: self.currency,
+        currency: currency || self.currency,
         period: period,
         favorable_direction: favorable_direction,
         interval: interval
@@ -146,9 +146,9 @@ module Account::Chartable
     # balance query sampled it unchanged, and the balance before the day's
     # activity when the normalizer supplied it instead (a coarse interval's
     # prepended opening, or its reset of the first point).
-    def net_contributions_series(period:, interval:, value_series: nil)
-      builder = chart_series_builder(period: period, interval: interval)
-      value_series ||= balance_series(period: period, view: :balance, interval: interval)
+    def net_contributions_series(period:, interval:, value_series: nil, currency: self.currency)
+      builder = chart_series_builder(period: period, interval: interval, currency: currency)
+      value_series ||= balance_series(period: period, view: :balance, interval: interval, currency: currency)
       value_dates = value_series.values.map(&:date)
       anchor_date = net_contributions_anchor_date
       before_activity = value_point_before_activity?(value_series, builder: builder, date: anchor_date)

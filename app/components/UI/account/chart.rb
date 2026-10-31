@@ -18,7 +18,7 @@ class UI::Account::Chart < ApplicationComponent
   # `net_contributions` is false when the request only wants a frame the chart
   # is not in (an activity feed page): Turbo discards the chart, so its
   # comparison line is not built.
-  def initialize(account:, period: nil, view: nil, loan_chart: nil, extra_repayment: nil, activity_filters: nil, net_contributions: true)
+  def initialize(account:, period: nil, view: nil, loan_chart: nil, extra_repayment: nil, activity_filters: nil, net_contributions: true, currency: nil)
     @account = account
     @net_contributions = net_contributions
     @period = period
@@ -26,6 +26,7 @@ class UI::Account::Chart < ApplicationComponent
     @loan_chart = loan_chart
     @extra_repayment = extra_repayment
     @activity_filters = activity_filters.to_h.stringify_keys
+    @currency = currency
   end
 
   # The activity feed's own date params, which a range dragged on the chart
@@ -266,9 +267,13 @@ class UI::Account::Chart < ApplicationComponent
     @view ||= "balance"
   end
 
+  def currency
+    @currency ||= account.currency
+  end
+
   # Read by the trend, its comparison label and the chart mount; built once.
   def series
-    @series ||= account.balance_series(period: period, view: view)
+    @series ||= account.balance_series(period: period, view: view, currency: currency)
   end
 
   # The Total value view of an account that holds trades draws a second line:
@@ -302,7 +307,7 @@ class UI::Account::Chart < ApplicationComponent
   # too low for a deposit, too high for a withdrawal, and the gap is off by
   # the same amount. Said under the legend rather than hidden.
   def net_contributions_incomplete?
-    account.net_contributions_incomplete?(period: period, value_dates: series.values.map(&:date))
+    account.net_contributions_incomplete?(period: period, currency: currency, value_dates: series.values.map(&:date))
   end
 
   # The chart's data. With the comparison line, the tooltip sets the value
@@ -405,7 +410,7 @@ class UI::Account::Chart < ApplicationComponent
     def build_net_contributions_comparison
       values_by_date = series.values.index_by(&:date)
 
-      points = account.balance_series(period: period, view: :net_contributions, value_series: series).values.filter_map do |point|
+      points = account.balance_series(period: period, view: :net_contributions, value_series: series, currency: currency).values.filter_map do |point|
         value_point = values_by_date[point.date]
         next unless value_point
 
