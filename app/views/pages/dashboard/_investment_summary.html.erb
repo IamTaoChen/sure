@@ -50,13 +50,13 @@
                     <span class="truncate rounded focus-ring" tabindex="0" aria-describedby="<%= tooltip.tooltip_id %>"><%= holding.name %></span>
                   <% end %>
                 <% end %>
-                <span class="@md:hidden shrink-0 whitespace-nowrap privacy-sensitive">· <span class="sr-only"><%= t(".weight") %></span> <%= holding.weight ? number_to_percentage(holding.weight, precision: 1) : t("shared.holding_value.unavailable") %></span>
+                <span class="@md:hidden shrink-0 whitespace-nowrap privacy-sensitive">· <span class="sr-only"><%= t(".weight") %></span> <%= (weight = investment_statement.holding_weight(holding)) ? number_to_percentage(weight, precision: 1) : t("shared.holding_value.unavailable") %></span>
               </div>
             </div>
           </div>
         <% end %>
         <% table.with_column(t(".weight"), numeric: true, hide_below: :md, class: "font-medium text-secondary privacy-sensitive") do |holding| %>
-          <%= holding.weight ? number_to_percentage(holding.weight, precision: 1) : t("shared.holding_value.unavailable") %>
+          <%= (weight = investment_statement.holding_weight(holding)) ? number_to_percentage(weight, precision: 1) : t("shared.holding_value.unavailable") %>
         <% end %>
         <% table.with_column(t(".value"), numeric: true, class: "font-medium privacy-sensitive") do |holding| %>
           <%= render "shared/holding_value", amount: holding.amount, unvalued_positions: holding.unvalued_positions %>

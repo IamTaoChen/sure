@@ -96,6 +96,12 @@ class InvestmentStatement
     Money.new(holdings_value, family.currency)
   end
 
+  def holding_weight(holding)
+    return 0 unless holding
+
+    weight_of(holding.amount&.amount, holdings_value)
+  end
+
   # All current holdings across investment accounts. Holdings are returned in
   # their native currency; callers that aggregate across accounts must convert
   # to family currency via convert_to_family_currency.
