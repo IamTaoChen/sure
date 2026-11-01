@@ -144,6 +144,10 @@ class Balance::BaseCalculator
           non_cash_inflows = txn_inflow_sum.abs
           non_cash_outflows = txn_outflow_sum
         end
+      elsif account.balance_type == :non_cash && account.accountable_type == "OtherLiability"
+        non_cash_inflows = txn_inflow_sum.abs
+        non_cash_outflows = txn_outflow_sum
+
       elsif account.balance_type != :non_cash
         cash_inflows = txn_inflow_sum.abs + trade_cash_inflow_sum.abs + income_inflow_sum.abs
         cash_outflows = txn_outflow_sum + trade_cash_outflow_sum + income_outflow_sum
@@ -173,8 +177,8 @@ class Balance::BaseCalculator
 
     def derive_non_cash_balance(non_cash_balance, date, direction: :forward)
       entries = sync_cache.get_entries(date)
-      # Loans are a special case (loan payment reducing principal, which is non-cash)
-      if account.balance_type == :non_cash && account.accountable_type == "Loan"
+      # Debt transactions change the outstanding principal, which is non-cash.
+      if account.balance_type == :non_cash && account.accountable_type.in?(%w[Loan OtherLiability])
         non_cash_balance + signed_entry_flows(entries)
       elsif account.balance_type == :investment
         # For reverse calculations, we need the previous day's holdings
